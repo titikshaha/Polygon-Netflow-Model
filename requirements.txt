@@ -1,2 +1,8 @@
 web3==6.*
 python-dotenv==1.*
+
+
+#frontend
+streamlit==1.37.1
+requests>=2.31.0
+pandas>=2.2.2
