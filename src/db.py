@@ -1,6 +1,6 @@
 import sqlite3
 
-DB_PATH = "src/pol_indexer.sqlite"  # adjust path if needed
+DB_PATH = "src/pol_indexer.sqlite"  
 
 conn = sqlite3.connect(DB_PATH)
 cur = conn.cursor()
@@ -19,6 +19,16 @@ def get_connection():
     """Return a connection to the SQLite database."""
     conn = sqlite3.connect(DB_PATH)
     return conn
+
+
+
+
+
+
+
+
+
+# do not refer
 
 # import sqlite3
 # from pathlib import Path
