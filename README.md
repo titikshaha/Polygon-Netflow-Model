@@ -80,13 +80,17 @@ uvicorn src.api:app --host 0.0.0.0 --port 8080
 ### 6.Endpoints:
 
 GET /health
+
 GET /netflow/current
+
 GET /netflow/history?limit=500
+
 GET /transfers?binance_only=true&direction=in&limit=100
 
 ### 7. Run Streamlit dashboard
 
 cd frontend
+
 streamlit run app.py
 
 # Scalability Plan
@@ -100,3 +104,10 @@ For higher load:
     2. Use WebSocket RPC (wss://) instead of polling
     3. Batch DB inserts
 
+<img width="972" height="241" alt="Screenshot 2025-09-09 155105" src="https://github.com/user-attachments/assets/06bc7cd3-21c9-4f5f-a6c9-49abb185b6c9" />
+
+<img width="1403" height="607" alt="Screenshot 2025-09-09 155129" src="https://github.com/user-attachments/assets/6c52a6ef-91ee-4cdb-86cf-86c70ef32120" />
+
+<img width="1099" height="698" alt="Screenshot 2025-09-09 160838" src="https://github.com/user-attachments/assets/87878c9c-b08a-4146-bae1-a66220e5ece4" />
+
+<img width="940" height="613" alt="Screenshot 2025-09-09 160932" src="https://github.com/user-attachments/assets/d01b5dde-b0dd-4c26-b560-51165eef888f" />
