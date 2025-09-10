@@ -11,6 +11,8 @@ RPC_URL = os.environ.get("POLYGON_RPC", "https://polygon-rpc.com/")
 DB_PATH = os.environ.get("DB_PATH", "src/pol_indexer.sqlite")
 SCHEMA_PATH = os.environ.get("SCHEMA_PATH", "src/schema.sql")
 
+
+# six addresses because we only care about POL transfers involving these
 BINANCE_ADDRESSES: Set[str] = {
     Web3.to_checksum_address("0xF977814e90dA44bFA03b6295A0616a897441aceC"),
     Web3.to_checksum_address("0xe7804c37c13166fF0b37F5aE0BB07A3aEbb6e245"),
@@ -24,35 +26,40 @@ BINANCE_ADDRESSES: Set[str] = {
 NATIVE_TOKEN = "NATIVE"  # keep your schema; token_address TEXT NOT NULL
 
 
-def conn():
+def conn(): #opens sqllite db file
     c = sqlite3.connect(DB_PATH, timeout=30)
-    c.row_factory = sqlite3.Row
+    c.row_factory = sqlite3.Row    # access rows like dictionaries
     c.execute("PRAGMA journal_mode=WAL;")
     c.execute("PRAGMA synchronous=NORMAL;")
     return c
 
 def read_schema():
-    with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
+    with open(SCHEMA_PATH, "r", encoding="utf-8") as f: 
         return f.read()
 
-def init_db(w3: Web3, confirmations: int):
+def init_db(w3: Web3, confirmations: int):  # initializing db and reads the schema
     with conn() as c:
         c.executescript(read_schema())
-        # last_processed_block init (no backfill)
+        # last_processed_block init (no backfill) : where to start watching the blocks
         rv = c.execute("SELECT value FROM meta WHERE key='last_processed_block'").fetchone()
-        if rv is None:
+
+        if rv is None: # If not set yet, it uses the current block number minus confirmations
             head = w3.eth.block_number
             start_at = max(0, head - confirmations) - 1
             c.execute("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)",
                       ("last_processed_block", str(start_at)))
             print(f"[DB] Initialized last_processed_block={start_at} (real-time only)")
-        # cumulative init
+        # cumulative init: tracks net flow at a time
         rv = c.execute("SELECT value FROM meta WHERE key='cumulative_netflow_dec_binance'").fetchone()
+
         if rv is None:
             latest = c.execute("SELECT cumulative_value FROM netflow ORDER BY created_at DESC LIMIT 1").fetchone()
             c.execute("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)",
                       ("cumulative_netflow_dec_binance", latest["cumulative_value"] if latest else "0"))
 
+
+# tiny functions to read/write the meta table and 
+# used to remember things like last block procressed and netflow
 def get_meta(key: str, default: Optional[str] = None) -> Optional[str]:
     with conn() as c:
         r = c.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
@@ -62,19 +69,19 @@ def set_meta(key: str, value: str):
     with conn() as c:
         c.execute("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)", (key, str(value)))
 
-def get_last_block() -> int:
+def get_last_block() -> int:  # which last block processed
     v = get_meta("last_processed_block", "-1")
     return int(v)
 
-def set_last_block(n: int):
+def set_last_block(n: int):  # updates that block number after you finish processing
     set_meta("last_processed_block", str(n))
 
 def append_transfer_native(tx_hash: str, block_number: int,
                            frm: str, to: Optional[str], value_wei: int):
-    # Only persist non-zero value native transfers.
+    # Only persist non-zero value native transfers, ignore zero values
     if value_wei == 0:
         return
-    amount_dec = (Decimal(value_wei) / Decimal(10**18)).normalize()
+    amount_dec = (Decimal(value_wei) / Decimal(10**18)).normalize() # wei is a tiny unit and convert it to decimal
     with conn() as c:
         c.execute("""
             INSERT OR IGNORE INTO transfers
@@ -93,7 +100,7 @@ def append_transfer_native(tx_hash: str, block_number: int,
             int(time.time())
         ))
 
-
+# updates the running netflow number in the db
 def add_netflow_delta(delta_dec: Decimal):
     if delta_dec == 0:
         return
@@ -105,14 +112,21 @@ def add_netflow_delta(delta_dec: Decimal):
                   (ts, str(new_total)))
     set_meta("cumulative_netflow_dec_binance", str(new_total))
     return new_total
+# basically updated your latest step in the history and current total logbook
 
-
-
+# set up connection to the blockchain
 def make_web3() -> Web3:
     w3 = Web3(Web3.HTTPProvider(RPC_URL))
-    # Polygon/Bor needs PoA extraData middleware in web3 v7
+    # Polygon needs PoA (proof of authority) extraData middleware in web3 v7
     w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
     return w3
+
+
+
+
+# reads one block from polygon and figures:
+# 1. did that POL move into or out of Binance
+# 2. if yes, move to the db and calculate netflow
 
 def process_block_native(w3: Web3, block_number: int, binance_only: bool, print_matches: bool) -> Decimal:
     """
@@ -121,13 +135,13 @@ def process_block_native(w3: Web3, block_number: int, binance_only: bool, print_
     Persist to `transfers` table (token_address='NATIVE').
     """
     try:
-        block = w3.eth.get_block(block_number, full_transactions=True)
+        block = w3.eth.get_block(block_number, full_transactions=True) # asks web3 for block number
     except Exception as e:
         print(f"[RPC] get_block({block_number}) failed: {e}")
         return Decimal(0)
 
     block_time = block.timestamp
-    delta = Decimal(0)
+    delta = Decimal(0) # keeps track of the net change in Binance’s balance this block
 
     for tx in block.transactions:
         # sender is available as tx['from'] in web3 v7, but may require get_transaction if None
@@ -135,8 +149,10 @@ def process_block_native(w3: Web3, block_number: int, binance_only: bool, print_
         to = tx["to"]  # can be None for contract creation
         val = int(tx["value"])
         if val == 0:
-            continue
+            continue # skip value 0
 
+
+# confirms if it touches Binance or not
         touches_binance = ((frm and Web3.to_checksum_address(frm) in BINANCE_ADDRESSES) or
                            (to and Web3.to_checksum_address(to) in BINANCE_ADDRESSES))
 
@@ -163,7 +179,8 @@ def process_block_native(w3: Web3, block_number: int, binance_only: bool, print_
 
     return delta
 
-#Real-time loop 
+#Real-time loop  to watch polygon
+
 def realtime_loop(binance_only: bool, confirmations: int, poll: float, print_matches: bool):
     w3 = make_web3()
     init_db(w3, confirmations)
@@ -176,8 +193,9 @@ def realtime_loop(binance_only: bool, confirmations: int, poll: float, print_mat
             head = w3.eth.block_number
         except Exception as e:
             print("[RPC] head error:", e)
-            time.sleep(3); continue
+            time.sleep(3); continue #waits three seconds
 
+# if confirmations = 10, and head = 1000, → only process up to block 990 (because 991–1000 could still get reorged).
         target = head - confirmations
         if target > last:
             for blk in range(last + 1, target + 1):
@@ -190,7 +208,7 @@ def realtime_loop(binance_only: bool, confirmations: int, poll: float, print_mat
         else:
             time.sleep(poll)
 
-#
+# this main() turns raw functions into a command-line app 
 def main():
     ap = argparse.ArgumentParser(description="Polygon native POL → Binance real-time indexer")
     sub = ap.add_subparsers(dest="cmd", required=True)
