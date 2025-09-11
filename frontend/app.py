@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 # -----------------------
 # Config
 # -----------------------
-API_BASE_DEFAULT = os.getenv("API_BASE", "http://localhost:8080")
+API_BASE_DEFAULT = os.getenv("API_BASE", "https://titikshaha-polygon-netflow-model.hf.space")
 
 st.set_page_config(page_title="POL → Binance Netflow", page_icon="🧭", layout="wide")
 st.title("POL → Binance Netflow (Real-time)")
