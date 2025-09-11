@@ -1,0 +1,32 @@
+version: "3.9"
+services:
+  indexer:
+    build:
+      context: .
+      dockerfile: Dockerfile.indexer
+    image: pol-indexer
+    restart: unless-stopped
+    environment:
+      POLYGON_RPC: https://polygon-rpc.com/
+      DB_PATH: /data/pol_indexer.sqlite
+      CONFIRMATIONS: "12"
+    volumes:
+      - poldata:/data
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: pol-api
+    restart: unless-stopped
+    environment:
+      DB_PATH: /data/pol_indexer.sqlite
+    ports:
+      - "8080:8080"
+    depends_on:
+      - indexer
+    volumes:
+      - poldata:/data
+
+volumes:
+  poldata:

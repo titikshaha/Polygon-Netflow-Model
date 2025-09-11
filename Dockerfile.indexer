@@ -1,0 +1,8 @@
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY src ./src
+ENV POLYGON_RPC=https://polygon-rpc.com/
+ENV DB_PATH=/data/pol_indexer.sqlite
+CMD ["python", "src/indexer.py", "start", "--print-matches"]
