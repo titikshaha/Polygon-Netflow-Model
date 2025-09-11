@@ -17,7 +17,7 @@ app.add_middleware(
     allow_methods=["*"], allow_headers=["*"],
 )
 
-# ------------- DB helpers -------------
+# DB helpers
 def _conn():
     # One connection per request; SQLite is fine with that
     c = sqlite3.connect(DB_PATH, timeout=10, check_same_thread=False)
@@ -28,8 +28,8 @@ def _get_meta(key: str) -> Optional[str]:
     with _conn() as c:
         row = c.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
         return row["value"] if row else None
-
-# ------------- Schemas -------------
+    
+# Schemas 
 class NetflowCurrent(BaseModel):
     exchange: str
     token: str
@@ -48,7 +48,7 @@ class TransferRow(BaseModel):
     amount_dec: str
     token_address: str
 
-# ------------- Routes -------------
+# Routes
 @app.get("/health")
 def health():
     # Basic DB reachability check
