@@ -193,7 +193,7 @@ def realtime_loop(binance_only: bool, confirmations: int, poll: float, print_mat
             head = w3.eth.block_number
         except Exception as e:
             print("[RPC] head error:", e)
-            time.sleep(3); continue #waits three seconds
+            time.sleep(5); continue #waits three seconds
 
 # if confirmations = 10, and head = 1000, → only process up to block 990 (because 991–1000 could still get reorged).
         target = head - confirmations
@@ -206,7 +206,7 @@ def realtime_loop(binance_only: bool, confirmations: int, poll: float, print_mat
                 set_last_block(blk)
                 last = blk
         else:
-            time.sleep(poll)
+            time.sleep(10)
 
 # this main() turns raw functions into a command-line app 
 def main():

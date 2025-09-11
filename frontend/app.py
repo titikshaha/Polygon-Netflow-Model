@@ -121,7 +121,7 @@ if show_transfers:
     else:
         st.dataframe(
             dft[["block_number", "direction", "amount_dec", "from_address", "to_address", "tx_hash"]],
-            use_container_width=True,
+            width="stretch",
             height=380
         )
 if refresh_secs > 0:
