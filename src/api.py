@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 import os, sqlite3, datetime as dt
 
-DB_PATH = os.getenv("DB_PATH", "src/pol_indexer.sqlite")
+DB_PATH = os.getenv("DB_PATH", "/tmp/pol_indexer.sqlite")
 DEFAULT_EXCHANGE = "binance"
 NATIVE_TOKEN = "NATIVE"  # how we mark native POL rows in `transfers`
 
@@ -49,6 +49,13 @@ class TransferRow(BaseModel):
     token_address: str
 
 # Routes
+@app.get("/")
+def root():
+    return {
+        "message": "Polygon POL Netflow API is running",
+        "endpoints": ["/health", "/netflow/current", "/netflow/history", "/transfers"]
+    }
+
 @app.get("/health")
 def health():
     # Basic DB reachability check
@@ -119,15 +126,10 @@ def transfers(
     sql = """
       SELECT tx_hash, block_number, from_address, to_address, amount_dec, token_address
       FROM transfers
-      WHERE token_address = ?
+      WHERE 1=1
     """
-    params = [NATIVE_TOKEN]
-
-    # Binance touch filter
-    if binance_only:
-        placeholders = ",".join(["?"] * 6)  # we have 6 Binance addresses
-        sql += f" AND (from_address IN ({placeholders}) OR to_address IN ({placeholders}))"
-        BINANCE = [
+    params =  list = []
+    BINANCE = [
             "0xF977814e90dA44bFA03b6295A0616a897441aceC",
             "0xe7804c37c13166fF0b37F5aE0BB07A3aEbb6e245",
             "0x505e71695E9bc45943c58adEC1650577BcA68fD9",
@@ -135,6 +137,11 @@ def transfers(
             "0xD5C08681719445A5Fdce2Bda98b341A49050d821",
             "0x082489A616aB4D46d1947eE3F912e080815b08DA",
         ]
+    # Binance touch filter
+    if binance_only:
+        placeholders = ",".join(["?"] * len(BINANCE))  # we have 6 Binance addresses
+        sql += f" AND (from_address IN ({placeholders}) OR to_address IN ({placeholders}))"
+       
         params.extend(BINANCE)
         params.extend(BINANCE)
 

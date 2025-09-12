@@ -3,13 +3,12 @@ import os, time, argparse, sqlite3, json
 from decimal import Decimal, getcontext
 from typing import Set, Optional
 from web3 import Web3
-from web3.middleware import ExtraDataToPOAMiddleware  # web3 v7+
+from web3.middleware import geth_poa_middleware  # web3 v7+
 getcontext().prec = 50
-
+from .db import init_db, get_connection, SCHEMA_PATH, DB_PATH # and your insert/query helpers
+from .paths import debug_print_paths
 
 RPC_URL = os.environ.get("POLYGON_RPC", "https://polygon-rpc.com/")
-DB_PATH = os.environ.get("DB_PATH", "src/pol_indexer.sqlite")
-SCHEMA_PATH = os.environ.get("SCHEMA_PATH", "src/schema.sql")
 
 
 # six addresses because we only care about POL transfers involving these
@@ -25,8 +24,7 @@ BINANCE_ADDRESSES: Set[str] = {
 # We’ll store native coin rows in `transfers` with this sentinel token id:
 NATIVE_TOKEN = "NATIVE"  # keep your schema; token_address TEXT NOT NULL
 
-
-def conn(): #opens sqllite db file
+def conn():  # opens sqllite db file
     c = sqlite3.connect(DB_PATH, timeout=30)
     c.row_factory = sqlite3.Row    # access rows like dictionaries
     c.execute("PRAGMA journal_mode=WAL;")
@@ -34,24 +32,25 @@ def conn(): #opens sqllite db file
     return c
 
 def read_schema():
+    # Use SCHEMA_PATH (already resolved to /tmp/schema.sql) instead of raw "schema.sql"
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f: 
         return f.read()
 
 def init_db(w3: Web3, confirmations: int):  # initializing db and reads the schema
     with conn() as c:
         c.executescript(read_schema())
-        # last_processed_block init (no backfill) : where to start watching the blocks
+        # last_processed_block init no backfill : where to start watching the blocks
         rv = c.execute("SELECT value FROM meta WHERE key='last_processed_block'").fetchone()
 
-        if rv is None: # If not set yet, it uses the current block number minus confirmations
+        if rv is None:  # If not set yet, it uses the current block number minus confirmations
             head = w3.eth.block_number
             start_at = max(0, head - confirmations) - 1
             c.execute("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)",
                       ("last_processed_block", str(start_at)))
             print(f"[DB] Initialized last_processed_block={start_at} (real-time only)")
+
         # cumulative init: tracks net flow at a time
         rv = c.execute("SELECT value FROM meta WHERE key='cumulative_netflow_dec_binance'").fetchone()
-
         if rv is None:
             latest = c.execute("SELECT cumulative_value FROM netflow ORDER BY created_at DESC LIMIT 1").fetchone()
             c.execute("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)",
@@ -77,28 +76,31 @@ def set_last_block(n: int):  # updates that block number after you finish proces
     set_meta("last_processed_block", str(n))
 
 def append_transfer_native(tx_hash: str, block_number: int,
+                           log_index: int,
+                           block_time: int,
                            frm: str, to: Optional[str], value_wei: int):
-    # Only persist non-zero value native transfers, ignore zero values
     if value_wei == 0:
         return
-    amount_dec = (Decimal(value_wei) / Decimal(10**18)).normalize() # wei is a tiny unit and convert it to decimal
+    amount_dec = (Decimal(value_wei) / Decimal(10**18)).normalize()
     with conn() as c:
         c.execute("""
             INSERT OR IGNORE INTO transfers
-            (tx_hash, block_number, log_index, from_address, to_address,
+            (tx_hash, block_number, log_index, block_time, from_address, to_address,
              amount_raw, amount_dec, token_address, received_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             tx_hash,
             block_number,
-            0,  # log_index placeholder for native tx
+            log_index,
+            block_time,
             Web3.to_checksum_address(frm),
             Web3.to_checksum_address(to) if to else "0x0000000000000000000000000000000000000000",
-            str(value_wei),               # safe as TEXT; SQLite will store it
+            str(value_wei),
             str(amount_dec),
             NATIVE_TOKEN,
             int(time.time())
         ))
+
 
 # updates the running netflow number in the db
 def add_netflow_delta(delta_dec: Decimal):
@@ -118,7 +120,7 @@ def add_netflow_delta(delta_dec: Decimal):
 def make_web3() -> Web3:
     w3 = Web3(Web3.HTTPProvider(RPC_URL))
     # Polygon needs PoA (proof of authority) extraData middleware in web3 v7
-    w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
+    w3.middleware_onion.inject(geth_poa_middleware, layer=0)
     return w3
 
 
@@ -161,8 +163,10 @@ def process_block_native(w3: Web3, block_number: int, binance_only: bool, print_
             append_transfer_native(
                                     tx["hash"].hex(),
                                     block_number,
+                                    tx.get("transactionIndex", 0),   # or 0 if not available
+                                    block_time,
                                     frm,
-                                    Web3.to_checksum_address(to) if to else None,
+                                    to,
                                     val
                                 )
 
@@ -181,7 +185,12 @@ def process_block_native(w3: Web3, block_number: int, binance_only: bool, print_
 
 #Real-time loop  to watch polygon
 
-def realtime_loop(binance_only: bool, confirmations: int, poll: float, print_matches: bool):
+def realtime_loop(
+    binance_only: bool = True,
+    confirmations: int = 12,
+    poll: float = 45.0,
+    print_matches: bool = False
+):
     w3 = make_web3()
     init_db(w3, confirmations)
 
@@ -208,7 +217,7 @@ def realtime_loop(binance_only: bool, confirmations: int, poll: float, print_mat
         else:
             time.sleep(10)
 
-# this main() turns raw functions into a command-line app 
+# this main turns raw functions into a command-line app 
 def main():
     ap = argparse.ArgumentParser(description="Polygon native POL → Binance real-time indexer")
     sub = ap.add_subparsers(dest="cmd", required=True)

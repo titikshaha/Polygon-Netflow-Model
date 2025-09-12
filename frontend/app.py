@@ -10,12 +10,43 @@ from datetime import datetime, timezone
 # -----------------------
 API_BASE_DEFAULT = os.getenv("API_BASE", "https://titikshaha-polygon-netflow-model.hf.space")
 
+api_base = API_BASE_DEFAULT
 st.set_page_config(page_title="POL → Binance Netflow", page_icon="🧭", layout="wide")
-st.title("POL → Binance Netflow (Real-time)")
+
+st.markdown(
+    """
+    <div style="display:flex; align-items:center; justify-content:space-between; 
+                 background-color:white; border-radius:8px; border-color:blue; margin-bottom:15px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <div style="text-align: center; color: gray; font-size: 14px;">
+                Built with ❤️ by <b>Titiksha</b>      
+                <a href="https://github.com/titikshaha" target="_blank">GitHub</a> ·
+                <a href="https://www.linkedin.com/in/titikshaha/" target="_blank">LinkedIn</a>
+            </div>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
+
+st.markdown(
+    """
+    <div style="display:flex; align-items:center; justify-content:space-between; 
+                padding:10px 20px; background-color:white; border-radius:18px; border-color:blue; margin-bottom:15px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/e/e5/Polygon-blockchain-logo.svg" 
+                 alt="Logo" width="40">
+            <h2 style="color:Black; margin:0;">POL → Binance Netflow Dashboard</h2>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
 with st.sidebar:
     st.header("Settings")
-    api_base = st.text_input("API base", value=API_BASE_DEFAULT)
+   
     refresh_secs = st.slider("Auto-refresh (seconds)", min_value=0, max_value=30, value=5, help="0 = no auto refresh")
     history_limit = st.number_input("History rows (limit)", min_value=10, max_value=10000, value=500, step=50)
     show_transfers = st.checkbox("Show recent transfers", value=True)
@@ -77,7 +108,6 @@ def to_df_transfers(rows):
     return df
 
 # Optional auto refresh
-
 
 # -----------------------
 # Current value

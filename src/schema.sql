@@ -46,7 +46,7 @@ CREATE INDEX IF NOT EXISTS idx_transfers_token ON transfers(token_address);
 CREATE TABLE IF NOT EXISTS netflow (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   created_at INTEGER NOT NULL,       -- unix epoch
-  cumulative_value_dec TEXT NOT NULL -- decimal string (POL units)
+  cumulative_value TEXT NOT NULL -- decimal string (POL units)
 );
 
 -- Optional future multi-exchange support
