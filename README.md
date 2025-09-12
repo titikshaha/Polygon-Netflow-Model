@@ -66,6 +66,7 @@ source .venv/bin/activate
 # Windows
 .venv\Scripts\activate
 pip install -r requirements.txt
+```
 
 ### 2. Usuage
 python src/indexer.py start --print-matches
