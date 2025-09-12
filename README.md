@@ -73,18 +73,35 @@ python src/indexer.py start --print-matches
 
 ### 3. Flags
 
---print-matches: show Binance transfers in console
---all-transfers: save all POL transfers (not only Binance)
---confirmations N: chain reorg safety depth
---poll SECS: polling interval
+-print-matches: show Binance transfers in console
 
-###5. Run API
+-all-transfers: save all POL transfers (not only Binance)
+
+-confirmations N: chain reorg safety depth
+
+-poll SECS: polling interval
+
+### 5. Run API
 uvicorn src.api:app --host 0.0.0.0 --port 8080
 
-###6. Endpoints
+### 6. Endpoints
 
 GET /health,
+
 GET /netflow/current,
+
 GET /netflow/history?limit=500,
+
 GET /transfers?binance_only=true&direction=in&limit=100,
 
+
+<img width="972" height="241" alt="Screenshot 2025-09-09 155105" src="https://github.com/user-attachments/assets/3de91b14-ec07-4b54-87f5-50e1f1296872" />
+
+
+<img width="1403" height="607" alt="Screenshot 2025-09-09 155129" src="https://github.com/user-attachments/assets/cd54e9bb-bb05-4203-ad2f-72ee36941dcd" />
+
+
+<img width="1099" height="698" alt="Screenshot 2025-09-09 160838" src="https://github.com/user-attachments/assets/1b1e2c9e-60d1-48a1-9699-c5697c2ce305" />
+
+
+<img width="940" height="613" alt="Screenshot 2025-09-09 160932" src="https://github.com/user-attachments/assets/0d046caa-d2b9-4b89-8994-352a78ba4c4a" />
