@@ -11,7 +11,7 @@ pinned: false
 # Polygon POL → Binance Netflow Indexer
 
 Real-time blockchain data indexing system for the Polygon network, tracking **native POL transfers** to/from Binance addresses and calculating the cumulative net-flow.
-
+Access here: https://polygon-netflow-model-titiksha.streamlit.app/
 ---
 
 ## 🚀 Features
