@@ -3,10 +3,10 @@ import os, time, argparse, sqlite3, json
 from decimal import Decimal, getcontext
 from typing import Set, Optional
 from web3 import Web3
-from web3.middleware import geth_poa_middleware  # web3 v7+
+from web3.middleware import ExtraDataToPOAMiddleware  # web3 v7+
 getcontext().prec = 50
-from .db import init_db, get_connection, SCHEMA_PATH, DB_PATH # and your insert/query helpers
-from .paths import debug_print_paths
+from db import get_connection, SCHEMA_PATH, DB_PATH # and your insert/query helpers
+
 
 RPC_URL = os.environ.get("POLYGON_RPC", "https://polygon-rpc.com/")
 
@@ -120,7 +120,7 @@ def add_netflow_delta(delta_dec: Decimal):
 def make_web3() -> Web3:
     w3 = Web3(Web3.HTTPProvider(RPC_URL))
     # Polygon needs PoA (proof of authority) extraData middleware in web3 v7
-    w3.middleware_onion.inject(geth_poa_middleware, layer=0)
+    w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
     return w3
 
 
